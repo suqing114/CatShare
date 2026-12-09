@@ -73,5 +73,5 @@
     <string name="qs_tile_label">Peer Share</string>
     <string name="settings_entry_summary">Send and receive files with Xiaomi, OPPO, vivo and other alliance devices</string>
     <string name="receive_on_boot_name">Start receiving at boot</string>
-    <string name="share_sheet_slot_name">Use in the system share sheet</string>
+    <string name="share_sheet_slot_name">Show first in the system share sheet</string>
 </resources>

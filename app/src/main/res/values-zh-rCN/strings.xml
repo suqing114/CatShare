@@ -71,5 +71,5 @@
     <string name="qs_tile_label">互传</string>
     <string name="settings_entry_summary">与小米、OPPO、vivo 等互传联盟设备收发文件</string>
     <string name="receive_on_boot_name">开机自动开启接收</string>
-    <string name="share_sheet_slot_name">在系统分享面板中使用互传</string>
+    <string name="share_sheet_slot_name">在系统分享面板中优先显示互传</string>
 </resources>

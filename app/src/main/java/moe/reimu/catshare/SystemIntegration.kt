@@ -12,13 +12,16 @@ import moe.reimu.catshare.services.GattServerService
 
 /**
  * Hooks that make CatShare behave like a built-in system feature when it is installed as a
- * privileged system app (MikuUI liuqin): the share-sheet "nearby" slot and receive-at-boot.
+ * privileged system app (MikuUI liuqin): a pinned share-sheet entry and receive-at-boot.
  */
 object SystemIntegration {
     private const val TAG = "CatShareSystem"
 
-    // Settings.Secure.NEARBY_SHARING_COMPONENT (hidden API); IntentResolver reads it and falls
-    // back to config_defaultNearbySharingComponent when it is empty.
+    // Read by MikuUI's IntentResolver: the component pinned to the front of the share sheet.
+    private const val SHARE_SHEET_COMPONENT = "miku_share_sheet_component"
+
+    // Earlier builds took this one instead; Google Play services owns it and Settings also uses
+    // it to share Wi-Fi credentials, so it is only ever given back here.
     private const val NEARBY_SHARING_COMPONENT = "nearby_sharing_component"
     private const val PREF_PREVIOUS_COMPONENT = "previousNearbyComponent"
 
@@ -29,33 +32,38 @@ object SystemIntegration {
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** Takes (or gives back) the system share sheet's nearby-sharing button. */
+    /** Pins 互传 to the front of the system share sheet, or unpins it. */
     fun applyShareSheetSlot(context: Context, enabled: Boolean) {
         if (!canWriteSecureSettings(context)) {
             Log.w(TAG, "WRITE_SECURE_SETTINGS not granted; leaving the share sheet alone")
             return
         }
         val resolver = context.contentResolver
-        val current = Settings.Secure.getString(resolver, NEARBY_SHARING_COMPONENT)
         val own = ownShareComponent(context)
-        val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
         try {
-            if (enabled) {
-                if (current != own) {
-                    if (!current.isNullOrEmpty()) {
-                        prefs.edit { putString(PREF_PREVIOUS_COMPONENT, current) }
-                    }
-                    Settings.Secure.putString(resolver, NEARBY_SHARING_COMPONENT, own)
-                    Log.i(TAG, "Share sheet nearby slot: $current -> $own")
-                }
-            } else if (current == own) {
-                val previous = prefs.getString(PREF_PREVIOUS_COMPONENT, "") ?: ""
-                Settings.Secure.putString(resolver, NEARBY_SHARING_COMPONENT, previous)
-                Log.i(TAG, "Share sheet nearby slot given back to '$previous'")
+            val current = Settings.Secure.getString(resolver, SHARE_SHEET_COMPONENT)
+            if (enabled && current != own) {
+                Settings.Secure.putString(resolver, SHARE_SHEET_COMPONENT, own)
+                Log.i(TAG, "Pinned to the share sheet")
+            } else if (!enabled && current == own) {
+                Settings.Secure.putString(resolver, SHARE_SHEET_COMPONENT, "")
+                Log.i(TAG, "Unpinned from the share sheet")
             }
+            giveBackNearbySlot(context, own)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to update the share sheet slot", e)
+            Log.e(TAG, "Failed to update the share sheet", e)
         }
+    }
+
+    private fun giveBackNearbySlot(context: Context, own: String) {
+        val resolver = context.contentResolver
+        val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+        if (Settings.Secure.getString(resolver, NEARBY_SHARING_COMPONENT) == own) {
+            val previous = prefs.getString(PREF_PREVIOUS_COMPONENT, "") ?: ""
+            Settings.Secure.putString(resolver, NEARBY_SHARING_COMPONENT, previous)
+            Log.i(TAG, "Gave the nearby sharing setting back to '$previous'")
+        }
+        prefs.edit { remove(PREF_PREVIOUS_COMPONENT) }
     }
 
     /** Starts the BLE receiver (advertising + GATT server) if Bluetooth is on. */
